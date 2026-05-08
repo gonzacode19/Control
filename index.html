@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control del Clan - Roblox</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  
+  <style>
+    :root { --purple: #8b00ff; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0a0a0a;
+      color: white;
+      padding: 20px;
+    }
+    .header { text-align: center; margin-bottom: 30px; }
+    .section {
+      background: #1a0033;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 25px;
+      border: 1px solid #8b00ff33;
+    }
+    input, select, button {
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: none;
+      width: 100%;
+      max-width: 600px;
+    }
+    input, select { background: #2a0055; color: white; }
+    button {
+      background: var(--purple);
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover { background: #a020ff; transform: scale(1.03); }
+    .item {
+      background: #2a0055;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .delete-btn { background: #ff0033; padding: 8px 15px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1><i class="fas fa-gamepad"></i> Panel de Control - Clan Roblox</h1>
+  </div>
+
+  <div class="section">
+    <h2><i class="fas fa-palette"></i> Color Principal</h2>
+    <input type="color" id="mainColor" value="#8b00ff">
+    <button onclick="cambiarColorPrincipal()">Aplicar Color</button>
+  </div>
+
+  <div class="section">
+    <h2><i class="fas fa-info-circle"></i> Información General</h2>
+    <input type="text" id="clanName" placeholder="Nombre del Clan">
+    <input type="text" id="headerImage" placeholder="URL Imagen Redonda (Imgbb)">
+    <input type="text" id="whatsappLink" placeholder="Enlace WhatsApp">
+    <button onclick="guardarGeneral()">Guardar General</button>
+  </div>
+
+  <div class="section">
+    <h2><i class="fas fa-crown"></i> Líder</h2>
+    <input type="text" id="leaderName" placeholder="Nombre del Líder">
+    <label><input type="checkbox" id="leaderVerified"> Verificado</label><br><br>
+    <button onclick="guardarLider()">Guardar Líder</button>
+  </div>
+
+  <div class="section">
+    <h2><i class="fas fa-user-plus"></i> Agregar Miembro</h2>
+    <select id="categoria">
+      <option value="admins">Admin</option>
+      <option value="members">Integrante</option>
+      <option value="recruits">Recluta</option>
+    </select>
+    <input type="text" id="newName" placeholder="Nombre de Roblox">
+    <label><input type="checkbox" id="newVerified" checked> Verificado</label><br>
+    <button onclick="agregarMiembro()">Agregar</button>
+  </div>
+
+  <div class="section">
+    <h2><i class="fas fa-list"></i> Miembros Actuales</h2>
+    <div id="listaMiembros"></div>
+  </div>
+
+  <button onclick="cargarTodo()">🔄 Recargar Todo</button>
+  <div id="log" style="margin-top:15px; font-size:0.9em;"></div>
+
+  <!-- Modal Eliminar -->
+  <div id="deleteModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:#1a0033; padding:25px; border-radius:16px; text-align:center; max-width:400px; border:2px solid #8b00ff;">
+      <h3>¿Eliminar este miembro?</h3>
+      <p id="modalMemberName" style="margin:15px 0;"></p>
+      <button onclick="confirmDelete()" style="background:#ff0033; margin:5px;">Sí, Eliminar</button>
+      <button onclick="closeModal()" style="margin:5px;">Cancelar</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDZc7UuWaxE3g_NUA_u8Ok2Ri0Vkcr4qV4",
+      authDomain: "clan-roblox-mi-nombre.firebaseapp.com",
+      databaseURL: "https://clan-roblox-mi-nombre-default-rtdb.firebaseio.com",
+      projectId: "clan-roblox-mi-nombre",
+      storageBucket: "clan-roblox-mi-nombre.firebasestorage.app",
+      messagingSenderId: "717364334081",
+      appId: "1:717364334081:web:2b9208c576ff9ce0c87a00"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const refClan = firebase.database().ref('clan');
+
+    let deleteTarget = null;
+
+    function log(msg) {
+      document.getElementById('log').innerHTML += `<p>${new Date().toLocaleTimeString()} → ${msg}</p>`;
+      console.log(msg);
+    }
+
+    function cambiarColorPrincipal() {
+      const color = document.getElementById('mainColor').value;
+      refClan.update({ mainColor: color }).then(() => log("✅ Color cambiado"));
+    }
+
+    function guardarGeneral() {
+      refClan.update({
+        clanName: document.getElementById('clanName').value,
+        headerImage: document.getElementById('headerImage').value,
+        whatsappLink: document.getElementById('whatsappLink').value
+      }).then(() => log("✅ Información general guardada"));
+    }
+
+    function guardarLider() {
+      refClan.update({
+        leader: {
+          name: document.getElementById('leaderName').value,
+          verified: document.getElementById('leaderVerified').checked
+        }
+      }).then(() => log("✅ Líder guardado"));
+    }
+
+    function agregarMiembro() {
+      const cat = document.getElementById('categoria').value;
+      const name = document.getElementById('newName').value.trim();
+      if (!name) return alert("Escribe un nombre");
+
+      refClan.child(cat).push({
+        name: name,
+        verified: document.getElementById('newVerified').checked
+      }).then(() => {
+        log(`✅ Agregado a ${cat}`);
+        document.getElementById('newName').value = '';
+        cargarTodo();
+      });
+    }
+
+    function showDeleteModal(cat, key, name) {
+      deleteTarget = { cat, key };
+      document.getElementById('modalMemberName').textContent = name;
+      document.getElementById('deleteModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('deleteModal').style.display = 'none';
+    }
+
+    function confirmDelete() {
+      if (!deleteTarget) return;
+      
+      refClan.child(deleteTarget.cat).child(deleteTarget.key).remove()
+        .then(() => {
+          log("🗑 Miembro eliminado correctamente");
+          closeModal();
+          cargarTodo();
+        })
+        .catch(err => log("❌ Error: " + err.message));
+    }
+
+    function cargarTodo() {
+      refClan.once('value', (snap) => {
+        const data = snap.val() || {};
+        renderListaMiembros(data);
+        log("✅ Datos cargados");
+      });
+    }
+
+    function renderListaMiembros(data) {
+      const container = document.getElementById('listaMiembros');
+      container.innerHTML = '';
+
+      const cats = { admins: "Admins", members: "Integrantes", recruits: "Reclutas" };
+
+      Object.keys(cats).forEach(cat => {
+        const items = data[cat] || {};
+        if (Object.keys(items).length === 0) return;
+
+        const h3 = document.createElement('h3');
+        h3.textContent = cats[cat];
+        container.appendChild(h3);
+
+        Object.keys(items).forEach(key => {
+          const item = items[key];
+          const div = document.createElement('div');
+          div.className = 'item';
+          div.innerHTML = `
+            ${item.name} ${item.verified ? '✅' : ''}
+            <button class="delete-btn" onclick="showDeleteModal('\( {cat}', ' \){key}', '${item.name.replace(/'/g, "\\'")}')">
+              <i class="fas fa-trash"></i>
+            </button>
+          `;
+          container.appendChild(div);
+        });
+      });
+    }
+
+    window.onload = cargarTodo;
+  </script>
+</body>
+</html>
